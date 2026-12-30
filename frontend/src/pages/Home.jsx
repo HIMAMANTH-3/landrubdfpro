@@ -20,12 +20,29 @@ export default function Home() {
   const [loadError, setLoadError] = useState('');
 
   useEffect(() => {
-    Promise.all([api('/api/services'), api('/api/garment-prices/details')])
-      .then(([servicesResponse, pricesResponse]) => {
-        setServices(Array.isArray(servicesResponse.data) ? servicesResponse.data : []);
-        setPrices(Array.isArray(pricesResponse.data) ? pricesResponse.data : []);
-      })
-      .catch((error) => setLoadError(error.message));
+    let isCurrent = true;
+    Promise.allSettled([api('/api/services'), api('/api/garment-prices/details')])
+      .then(([servicesResult, pricesResult]) => {
+        if (!isCurrent) return;
+
+        const errors = [];
+        if (servicesResult.status === 'fulfilled') {
+          setServices(Array.isArray(servicesResult.value.data) ? servicesResult.value.data : []);
+        } else {
+          errors.push(`services: ${getLoadErrorMessage(servicesResult.reason)}`);
+        }
+
+        if (pricesResult.status === 'fulfilled') {
+          setPrices(Array.isArray(pricesResult.value.data) ? pricesResult.value.data : []);
+        } else {
+          errors.push(`garment prices: ${getLoadErrorMessage(pricesResult.reason)}`);
+        }
+
+        setLoadError(errors.join('; '));
+      });
+    return () => {
+      isCurrent = false;
+    };
   }, []);
 
   const bookPath = user ? roleHomePath(user.role) : '/login?next=/app';
@@ -85,7 +102,7 @@ export default function Home() {
             <div><div className="eyebrow">CARE THAT FITS YOUR LIFE</div><h2>Made for the way<br />you wear it.</h2></div>
             <p>From everyday essentials to pieces that need a little extra attention, find the right care for your wardrobe.</p>
           </div>
-          {loadError ? <div className="inline-alert"><CircleAlertText /> Could not load live services: {loadError}. Make sure the MongoDB API is running.</div> : null}
+          {loadError ? <div className="inline-alert"><CircleAlertText /> Some live catalog data could not be loaded: {loadError}. Check the API connection and try again.</div> : null}
           {!loadError && services.length === 0 ? <div className="empty-public">Services will appear here when the connected database has active services.</div> : null}
           <div className="service-grid" id="pricing">
             {services.slice(0, 5).map((service, index) => {
@@ -136,4 +153,8 @@ export default function Home() {
 
 function CircleAlertText() {
   return <span className="alert-symbol">!</span>;
+}
+
+function getLoadErrorMessage(error) {
+  return error instanceof Error ? error.message : String(error);
 }
