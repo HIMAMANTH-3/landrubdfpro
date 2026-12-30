@@ -160,6 +160,17 @@ Remove-Item Env:ADMIN_NAME, Env:ADMIN_EMAIL, Env:ADMIN_PASSWORD
 
 The seed creates an active `admin` user and hashes the password with the User model's bcrypt hook. It refuses to promote an existing non-admin account; when the same admin email already exists, rerunning the command updates its password only if the configured password differs and revokes the admin's existing tokens. The legacy `npm --prefix backend run create-admin:mongo` command remains available. Admins can create delivery accounts through `POST /api/admin/staff` and list them through `GET /api/admin/staff`; both endpoints require an admin JWT. The MongoDB active URI is `MONGODB_URI`. The integration-test URI must point to a dedicated database named `lg6_laundry_test_*`; its test suite drops that database when it finishes.
 
+## Production deployment (Vercel + Render)
+
+The frontend is a Vite static site and the API is an Express web service. Deploy them separately; MongoDB Atlas remains the database.
+
+1. In Render, create a Blueprint from this repository and select `render.yaml`. The blueprint creates the API service from `backend/` on the free plan. Add the MongoDB Atlas connection string as the `MONGODB_URI` secret when prompted; Render generates `JWT_SECRET`. Do not put either value in Git or in a `VITE_` variable. Free Render services can sleep when idle and have an ephemeral filesystem.
+2. In Vercel, import the same repository and set the project root directory to `frontend`. Vercel detects Vite; the build output is `dist/`. The included `frontend/vercel.json` routes client-side pages back to the SPA entry point.
+3. After Render deploys, set `VITE_API_URL` in the Vercel project to the Render service URL (for example, `https://lg6-laundry-api.onrender.com`) and redeploy the frontend.
+4. Configure MongoDB Atlas network access for the API host before deploying. Keep database credentials in Render's environment settings only.
+
+Verify the deployed API by opening its `/` health endpoint, then open the Vercel URL and test registration/login and catalog loading. The MongoDB URI must use a replica set or Atlas because order writes use transactions.
+
 ## Environment variables
 
 | Name | Purpose |
